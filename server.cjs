@@ -62,12 +62,14 @@ function tick(g){
 }
 async function handle(op,b,t,ip){
  let u=user(state.sessions.find(s=>s.t===hash(t)&&s.until>Date.now())?.id),session
+ if(op==='standings')return {players:state.users.filter(v=>!v.banned).map(({name,elo,wins})=>({name,elo,wins})).sort((a,b)=>b.elo-a.elo)}
  if(['login','register','claim'].includes(op)){
  const n=(rates.get(ip)||0)+1;rates.set(ip,n);check(n<=20,'Too many attempts. Wait one minute.')
  }
  if(op==='register'||op==='login'){
- check(typeof b.name==='string'&&/^[a-zA-Z0-9_]{3,20}$/.test(b.name),'Use 3–20 letters, numbers or underscores.')
- check(typeof b.pass==='string'&&b.pass.length>=10&&b.pass.length<=128,'Use a password of 10–128 characters.')
+ if(typeof b.name==='string')b.name=b.name.normalize('NFKC').trim()
+ check(typeof b.name==='string'&&b.name.length<=40&&/^[\p{L}\p{M}\p{N}\p{So}_ .!@#()+-]+$/u.test(b.name),'Choose a nickname up to 40 characters without markup.')
+ check(typeof b.pass==='string'&&b.pass.length>=1&&b.pass.length<=4096,'Use 1–4096 characters.')
  const lookup=()=>state.users.find(v=>v.name.toLowerCase()===b.name.toLowerCase())
  u=lookup()
  const salt=u?.salt||token(),key=await derive(b.pass,salt)
@@ -80,7 +82,7 @@ async function handle(op,b,t,ip){
  session=token();state.sessions=state.sessions.filter(s=>s.until>Date.now())
  state.sessions.push({id:u.id,t:hash(session),until:Date.now()+604800000})
  }
- check(u,'Sign in first.')
+ check(u,'Sign in first.');check(!u.banned,'This account is suspended.')
  const auth=state.sessions.find(s=>s.t===hash(session||t))
  if(op==='unlock'){
  check(privileged(u))
@@ -100,13 +102,24 @@ async function handle(op,b,t,ip){
  case 'claim':
  check(process.env.OWNER_KEY&&process.env.OWNER_KEY.length>=24&&b.secret===process.env.OWNER_KEY&&!state.users.some(v=>v.role==='Owner'))
  u.role='Owner';break
+ case 'ban':{
+ const v=user(b.id)
+ check(unlocked()&&v&&v!==u&&v.role!=='Owner'&&(u.role==='Owner'||v.role!=='Admin')&&typeof b.ban==='boolean')
+ v.banned=b.ban
+ if(v.banned){
+ state.sessions=state.sessions.filter(s=>s.id!==v.id)
+ const g=active(v.id)
+ if(g){g.result='Account suspended';g.winner=null;g.delta=0}
+ }
+ state.audit.unshift({by:u.name,who:v.name,was:['Access'],now:[v.banned?'Suspended':'Restored'],at:Date.now()})
+ break}
  case 'admin':{
  const v=user(b.id)
- check(unlocked()&&v&&v!==u&&v.role!=='Owner'&&(u.role==='Owner'||v.role!=='Admin'))
+ check(unlocked()&&u.role==='Owner'&&v)
  check(Number.isInteger(b.elo)&&b.elo>=100&&b.elo<=4000,'Rating must be 100–4000.')
- check(roles.slice(0,u.role==='Owner'?5:4).includes(b.role))
+ check(v===u?b.role==='Owner':roles.slice(0,5).includes(b.role))
  state.audit.unshift({by:u.name,who:v.name,was:[v.role,v.elo],now:[b.role,b.elo],at:Date.now()})
- v.role=b.role;v.elo=b.elo;break}
+ if(b.clearPhoto)v.avatar='';v.role=b.role;v.elo=b.elo;break}
  case 'avatar':
  check(typeof b.image==='string'&&b.image.length<=45000&&(!b.image||/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/=]+$/.test(b.image)),'Invalid profile image.')
  u.avatar=b.image;break
@@ -156,7 +169,7 @@ async function handle(op,b,t,ip){
  }
  const g=state.games.find(v=>[v.w,v.b].includes(u.id))
  return {session,locked:privileged(u)&&!unlocked(),levels:unlocked()&&u.role==='Owner'?levels:undefined,me:{...view(u),coins:u.coins,gifts:u.gifts,owned:u.owned},gift,badges,roles,
- game:g&&{...g,white:g.bot?{name:'Bot · '+g.bot.name,elo:g.bot.elo||'MAX',badge:'Unrated',avatar:''}:view(user(g.w)),black:g.b&&view(user(g.b))},players:state.users.map(v=>{const {avatar,...p}=view(v);return p}).sort((a,b)=>b.elo-a.elo),audit:unlocked()?state.audit.slice(0,15):[]}
+ game:g&&{...g,white:g.bot?{name:'Bot · '+g.bot.name,elo:g.bot.elo||'MAX',badge:'Unrated',avatar:''}:view(user(g.w)),black:g.b&&view(user(g.b))},players:state.users.filter(v=>!v.banned||unlocked()).map(v=>{const {avatar,...p}=view(v);return {...p,banned:!!v.banned}}).sort((a,b)=>b.elo-a.elo),audit:unlocked()?state.audit.slice(0,15):[]}
 }
 // A clock read does not need to rewrite all the player photos on disk.
 async function snapshot(){

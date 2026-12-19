@@ -93,6 +93,16 @@ async function test(){
  assert.equal(guest.elo,baseline.elo);assert.equal(guest.coins,25)
  }
  console.log('PIN, role, consent, bot and unrated tests passed')
+ await api('admin',B,{id:cid,elo:100,role:'Player'},false)
+ await api('admin',A,{id:aid,elo:1850,role:'Owner'})
+ await api('ban',B,{id:aid,ban:true},false)
+ await api('ban',B,{id:cid,ban:true})
+ await api('state',C,{},false)
+ await api('ban',B,{id:cid,ban:false})
+ for(const name of ['Z','Maya Knight','♟ Rookie','A.B'])await api('register','',{...a,name,pass:name==='Z'?'1':'123456'})
+ const ranks=(await api('standings')).players
+ assert.equal(ranks.length,7);assert.deepEqual(Object.keys(ranks[0]),['name','elo','wins'])
+ console.log('Guest standings, ban controls, owner self rating and signup passed')
  if(process.env.UI_TEST)await require(process.env.UI_TEST)(base)
 }
 test().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>proc.kill())
