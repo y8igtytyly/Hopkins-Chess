@@ -1,0 +1,50 @@
+[hidden]{display:none!important}
+body{background:radial-gradient(ellipse at 44% 20%,#203542 0,transparent 53%),#0b111b}
+header{height:84px;padding:0 4%;gap:24px}
+nav{gap:18px}
+header button{padding:12px 16px}
+header [data-chat]{background:none;color:#c1cede;border:none}
+main{width:min(94vw,1560px);grid-template-columns:minmax(236px,1fr) minmax(0,2.7fr) minmax(315px,1.23fr);gap:clamp(24px,2.8vw,56px);align-items:start;margin:clamp(22px,3.4vh,54px) auto}
+#table{width:100%;max-width:max(570px,calc(100dvh - 272px));justify-self:center;min-width:0}
+.player{height:68px}.player strong{font-size:16px}
+aside,#rail{margin-top:68px}
+aside,.card{border:1px solid #ffffff12;border-radius:24px;background:linear-gradient(140deg,#192534,#121b28);box-shadow:0 18px 44px #0002}
+aside{padding:clamp(20px,2vw,36px)}
+.card{padding:22px;margin-bottom:20px}
+.card h3{margin:0;font-size:17px;letter-spacing:-.4px}
+.card .row{gap:9px;margin:16px 0}
+.card .avatar{flex:none}
+.card .who{min-width:0;overflow-wrap:anywhere;flex:1}
+.medal{font-size:12px;color:#f9ce79;letter-spacing:1.6px;text-transform:uppercase;font-weight:800}
+.card.hero{background:radial-gradient(ellipse at top right,#3c5443,transparent 74%),linear-gradient(135deg,#173337,#14212d)}
+.hero .wide{margin-bottom:0}
+.hero .rating{font-size:34px;font-weight:800;letter-spacing:-1px;line-height:1}
+.card progress,dialog progress{width:100%;height:8px;accent-color:var(--accent);margin:10px 0}
+.standing{display:grid;align-items:center;grid-template-columns:20px 1fr auto;gap:8px;font-size:14px;padding:13px 0;border-bottom:1px solid #ffffff0b}
+.standing b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.standing:first-of-type span{color:#ffcf64}
+.standing.my{color:var(--accent)}
+.standing span{font-weight:800;color:#94a5be}.standing strong{font-variant-numeric:tabular-nums}
+.card .quiet{font-size:13px;margin:12px 0 0;padding:8px 0}
+.times{gap:13px;margin:22px 0}.times button{padding:15px 18px}
+.daily{margin:5px 0}.tools{gap:4px}.tools button{font-size:13px}
+dialog{width:min(94vw,510px);padding:28px}
+dialog.staff{width:min(94vw,720px)}
+.policy{font-size:13px;background:#223241;border-left:3px solid var(--accent);padding:12px;border-radius:8px;margin:6px 0 14px}
+#inbox .contact{width:100%;margin-top:8px;padding:14px}
+#historyDM,#logDM{max-height:40dvh;overflow:auto;overflow-wrap:anywhere}
+#logDM article{padding:14px;border-bottom:1px solid #ffffff1c;line-height:1.6}
+.bubble{background:#263543;max-width:85%;width:fit-content;padding:12px 16px;margin:8px 0;border-radius:18px 18px 18px 4px;white-space:pre-wrap}
+.bubble.out{margin-left:auto;border-radius:18px 18px 4px;background:#1c4a42}
+.bubble small{display:block;font-size:11px;margin-top:5px}
+.bubble button{font-size:12px;padding:2px!important}
+#sendDM input{margin:0}#statusDM{color:#ffbe93;margin:6px 0}
+#modal .celebrate{text-align:center;padding:16px 6px 4px;background:radial-gradient(ellipse at top,#f3c36026,transparent 65%);border-radius:24px;overflow:hidden}
+.crown{display:block;font-size:92px;color:#ffd87e;line-height:1.4;text-shadow:0 0 48px #f0ad3899;animation:rise .5s ease-out}
+.celebrate h1{font-size:44px}.celebrate strong{display:block;font-size:23px;color:var(--accent);margin:10px 0 20px}
+@keyframes rise{from{opacity:0;transform:translateY(16px) scale(.75)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:1150px){main{grid-template-columns:minmax(0,1fr) 320px}#rail{grid-row:2;grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:0}nav{gap:2px}header{padding:0 2%;gap:10px}.card{margin:0}}
+@media(max-width:900px){header{flex-wrap:wrap;height:auto;padding:14px 4%;gap:8px}nav{order:3;width:100%;justify-content:center;gap:2px}nav button,header [data-chat]{padding:7px;font-size:13px}main{display:flex;flex-direction:column;width:min(94vw,620px);gap:16px;margin:0 auto 28px}aside,#table,#rail{width:100%;max-width:none;margin:0}.player{height:54px}#rail{display:flex;flex-direction:column;order:3;gap:16px}#brand{font-size:19px}#account{max-width:43vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}aside{padding:20px}.times{margin:14px 0}.times button{padding:10px 16px}}
+@media(max-width:480px){nav{display:grid;grid-template-columns:repeat(5,auto)}nav button,header [data-chat]{padding:6px 4px;font-size:clamp(10px,2.8vw,13px)}dialog{padding:18px}#brand{font-size:17px}#mark{width:30px;height:30px}}
+.botgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.botgrid button{display:grid;text-align:left;gap:4px;padding:14px}.botgrid button:last-child{grid-column:1/-1;background:#caff86;color:#193318}.botgrid small{color:inherit;opacity:.8}
