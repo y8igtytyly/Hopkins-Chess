@@ -13,7 +13,7 @@ export function initChat({show,message,admin,me,login}){
  let revision=0,peer,query={page:0,filter:'all',person:''}
  modal.addEventListener('close',()=>{revision++;modal.classList.remove('staff')})
  async function inbox(){
- if(!me())return login()
+ if(!me())return show('Messages',note+'<p>Sign in when you want to send a message.</p><button class="primary" data-a="login">Sign in</button>')
  show('Messages',note+'<div id="inbox">Loading…</div>')
  const list=$('inbox'),j=await api('list')
  if(!list.isConnected)return

@@ -4,7 +4,7 @@ import {Chess} from './rules.js'
 import {piece} from './pieces.js'
 import {API} from './config.js'
 const $=id=>document.getElementById(id), modal=$('modal'),store=localStorage
-const themes={Jade:['#498779','#e2efdc'],Atlantic:['#527ba5','#e3edfa'],Plum:['#815e90','#f6e6ef'],Walnut:['#a16a50','#f1d8b5'],Slate:['#617183','#dce1e9'],Coral:['#bb5c66','#ffe0cc']}
+const themes={Lagoon:['#177b89','#cbfff4'],Ember:['#98452b','#ffe4af'],Orchid:['#764ab0','#fde2ff'],Honey:['#b6781b','#fff0ca'],Midnight:['#273859','#adbce2'],Rose:['#ac557e','#ffe8f4'],Jade:['#498779','#e2efdc'],Atlantic:['#527ba5','#e3edfa'],Plum:['#815e90','#f6e6ef'],Walnut:['#a16a50','#f1d8b5'],Slate:['#617183','#dce1e9'],Coral:['#bb5c66','#ffe0cc']}
 const ranks=['Rookie','Apprentice','Tactician','Challenger','Expert','Chess Master','Elite Master','Grandmaster','Legend']
 const rank=e=>ranks.filter((_,i)=>e>=[0,900,1100,1300,1500,1700,1900,2100,2400][i]).at(-1)
 let chess=new Chess(),selected='',mode='idle',flip=false,mins=10,token=sessionStorage.hopkins||'',data,game,side='w',sync=0,version=0,pending=false,notice,finished='',cpuLevel=1,ended='',soloTime={w:0,b:0},last=Date.now()
@@ -19,6 +19,7 @@ function show(title,html){
  if(!modal.open)modal.showModal()
 }
 function theme(){
+ for(const k of ['skin','finish','coords','size'])document.body.dataset[k]=store[k]||''
  const [d,l]=themes[store.board]||themes.Jade
  for(const [k,v] of Object.entries({dark:d,light:l,ink:store.ink||'#202838',ivory:store.ivory||'#fff8e4',accent:store.accent||'#8ee8bc'}))document.body.style.setProperty('--'+k,v)
 }
@@ -47,10 +48,21 @@ function tick(){
  el.classList.toggle('turn',mode!=='idle'&&t===c&&!ended&&!chess.isGameOver()&&!game?.result)
  }
 }
+let publicRows=[],standingsNote='Loading school standings…'
+function ranked(){return data?.players.filter(p=>!p.banned)||publicRows}
+async function standings(){
+ try{
+ const r=await fetch(API+'/api/standings',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+ const j=await r.json()
+ if(!Array.isArray(j.players))throw Error()
+ publicRows=j.players;standingsNote='No players yet.'
+ }catch{standingsNote='Standings unavailable. Try again shortly.'}
+ rail()
+}
 function rail(){
- const u=me(),rows=data?.players||[],place=rows.findIndex(x=>x.id===u?.id)+1
+ const u=me(),rows=ranked(),place=rows.findIndex(x=>x.id===u?.id)+1
  const goals=[900,1100,1300,1500,1700,1900,2100,2400],next=goals.find(n=>n>u?.elo),prev=goals.filter(n=>n<=u?.elo).at(-1)||100
- $('rail').innerHTML='<div class="card hero"><span class="medal">'+(u?'Your season':'School club')+'</span>'+(u?'<div class="row"><div class="avatar">'+(u.avatar?'<img src="'+u.avatar+'" alt="">':u.name[0])+'</div><div class="who"><strong>'+u.name+'</strong><br><small>'+rank(u.elo)+'</small></div></div><div class="row"><div class="rating">'+u.elo+'</div><small>#'+place+' at school</small></div><progress max="'+(next?next-prev:1)+'" value="'+(next?u.elo-prev:1)+'"></progress><small>'+(next?(next-u.elo)+' Elo to '+rank(next):'Highest rank reached')+'</small><div class="row"><strong>'+u.wins+' wins</strong><em>'+u.coins+' coins</em></div>':'<h2>Find your place.</h2><p>Play classmates, learn a new tactic and earn a spot on the school board.</p>'+btn('register','Join the club'))+'</div><div class="card"><h3>School standings</h3>'+(rows.length?rows.slice(0,5).map((x,i)=>'<div class="standing '+(x.id===u.id?'my':'')+'"><span>'+(i+1)+'</span><b>'+x.name+'</b><strong>'+x.elo+'</strong></div>').join(''):'<p>Sign in to see the top five players.</p>')+btn('leaders','Full leaderboard →','quiet')+'</div>'
+ $('rail').innerHTML='<div class="card hero"><span class="medal">'+(u?'Your season':'School club')+'</span>'+(u?'<div class="row"><div class="avatar">'+(u.avatar?'<img src="'+u.avatar+'" alt="">':u.name[0])+'</div><div class="who"><strong>'+u.name+'</strong><br><small>'+rank(u.elo)+'</small></div></div><div class="row"><div class="rating">'+u.elo+'</div><small>#'+place+' at school</small></div><progress max="'+(next?next-prev:1)+'" value="'+(next?u.elo-prev:1)+'"></progress><small>'+(next?(next-u.elo)+' Elo to '+rank(next):'Highest rank reached')+'</small><div class="row"><strong>'+u.wins+' wins</strong><em>'+u.coins+' coins</em></div>':'<h2>Your next move.</h2><p>Play classmates, learn a new tactic and earn a spot on the school board.</p>'+btn('register','Join the club'))+'</div><div class="card"><h3>School standings</h3>'+(rows.length?'<div class="ladder">'+rows.map((x,i)=>'<div class="standing '+(u&&x.id===u.id?'my':'')+'"><span>'+(i+1)+'</span><b>'+x.name+'</b><strong>'+x.elo+'</strong></div>').join('')+'</div>':'<p>'+standingsNote+'</p>')+btn('leaders','Full leaderboard →','quiet')+'</div>'
 }
 let celebrated=''
 function celebrate(){
@@ -130,7 +142,7 @@ async function request(op,body={}){
  if(poll)polling=true;else pending=true
  const seq=++serial
  try{
- const r=await fetch(API+'/api/'+op,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)})
+ const r=await fetch(API+'/api/'+op,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body),signal:AbortSignal.timeout(75000)})
  if(!r.headers.get('content-type')?.includes('application/json'))throw Error('Online server unavailable. Practice games still work.')
  const j=await r.json();if(seq!==serial)return
  if(!r.ok){if(poll&&j.error==='Sign in first.'){token='';delete sessionStorage.hopkins;data=null;startReset()}throw Error(j.error)}
@@ -155,7 +167,7 @@ async function request(op,body={}){
  if(changed||!poll)render()
  }else if(op==='cancel'||(mode==='online'&&(!g||game?.code!==g.code))){startReset()}else if(!poll||$('account').textContent.startsWith('Sign in'))render()
  if(poll&&!live()&&mode==='idle')rail()
- if(['admin','claim','unlock'].includes(op))adminPage()
+ if(['admin','ban','claim','unlock'].includes(op))adminPage()
  if(op==='gift'||op==='badge')club(j.gift)
  }catch(e){if(!poll||live())message(e.message)}finally{if(poll)polling=false;else pending=false}
 }
@@ -202,7 +214,7 @@ function exportPGN(){
 }
 
 function login(reg=false){
- show(reg?'Join Hopkins':'Welcome back','<p>Use a nickname and a unique password.</p><form id="auth"><label>Username<input id="username" autocomplete="username" required maxlength="20"></label><label>Password<input type="password" id="pw" minlength="10" maxlength="128" autocomplete="'+(reg?'new-password':'current-password')+'" required></label>'+(reg?'<label>School invite, if required<input id="invite" type="password"></label>':'')+'<button class="primary">'+(reg?'Create account':'Sign in')+'</button></form>'+btn(reg?'login':'register',reg?'Already registered? Sign in':'Create an account','quiet wide'))
+ show(reg?'Join Hopkins':'Welcome back','<p>Nicknames, Elo and wins are public. Avoid real names. Use a long, unique password.</p><form id="auth"><label>Username<input id="username" autocomplete="username" required maxlength="40"></label><label>Password<input type="password" id="pw" minlength="1" maxlength="4096" autocomplete="'+(reg?'new-password':'current-password')+'" required></label>'+(reg?'<label>School invite, if required<input id="invite" type="password"></label>':'')+'<button class="primary">'+(reg?'Create account':'Sign in')+'</button></form>'+btn(reg?'login':'register',reg?'Already registered? Sign in':'Create an account','quiet wide'))
  $('auth').onsubmit=e=>{e.preventDefault();request(reg?'register':'login',{name:$('username').value.trim(),pass:$('pw').value,invite:$('invite')?.value})}
 }
 function account(){
@@ -212,7 +224,7 @@ function account(){
  const im=await createImageBitmap(f),c=document.createElement('canvas'),n=Math.min(im.width,im.height);c.width=c.height=128;c.getContext('2d').drawImage(im,(im.width-n)/2,(im.height-n)/2,n,n,0,0,128,128);im.close();request('avatar',{image:c.toDataURL('image/jpeg',.8)})}catch(e){message(e.message)}}
 }
 function club(gift){
- if(!me())return login()
+ if(!me())return show('Clubhouse','<p>Explore the school ladder, learn a tactic or play a practice game.</p>'+btn('leaders','School leaderboard','primary')+btn('ranks','Rank guide')+btn('learn','Lessons')+btn('style','Customize'))
  show('Clubhouse','<p>'+me().coins+' coins · '+me().gifts+' free reveals<br>Each rated win earns 25 coins and a free title reveal. Titles are cosmetic. Elo determines rank.</p>'+(gift?'<h2 class="spin">'+gift+'</h2>':'')+(me().gifts&&me().owned.length<data.badges.length?btn('gift','Reveal free title','primary'):'')+data.badges.map((x,i)=>'<div class="row">'+x+btn('badge'+i,me().badge===x?'Equipped':me().owned.includes(x)?'Equip':'50 coins','')).join(''))
 }
 function adminPage(){
@@ -222,16 +234,25 @@ function adminPage(){
  $('pinForm').onsubmit=e=>{e.preventDefault();request('unlock',{pin:$('staffPin').value})}
  return
  }
- const people=data.players.filter(p=>p.id!==me().id&&p.role!=='Owner'&&(me().role==='Owner'||p.role!=='Admin'))
+ const people=data.players.filter(p=>me().role==='Owner'||!['Owner','Admin'].includes(p.role))
  show('Manage club',(data.levels?btn('botroom','Host a bot challenge','primary'):'')+'<button class="wide" data-chat="review">Review messages and mutes</button>'+(people.length?'<label>Player<select id="who">'+option(people.map(p=>p.name))+'</select></label><label>Elo<input type="number" id="rating" min="100" max="4000"></label><label>Role<select id="role"></select></label><label class="row">Clear profile picture<input type="checkbox" style="width:auto" id="clearPhoto"></label>'+btn('apply','Save changes','primary')+'<small>Recent changes</small>'+data.audit.map(x=>'<p>'+x.by+' → '+x.who+' · '+x.was.join(' ')+' → '+x.now.join(' ')+'</p>').join(''):'<p>No eligible players yet.</p>'))
  if(!people.length)return
- const change=()=>{$('clearPhoto').checked=false;const p=people[$('who').selectedIndex];$('rating').value=p.elo;$('role').innerHTML=option(data.roles.slice(0,me().role==='Owner'?5:4),p.role)}
+ const suspend=document.createElement('button')
+ suspend.className='wide'
+ modal.querySelector('[data-a="apply"]').after(suspend)
+ suspend.onclick=()=>{const p=people[$('who').selectedIndex];if(confirm((p.banned?'Restore ':'Ban ')+p.name+'?'))request('ban',{id:p.id,ban:!p.banned})}
+ if(me().role!=='Owner'){
+ for(const k of ['rating','role','clearPhoto'])$(k).parentElement.hidden=true
+ modal.querySelector('[data-a="apply"]').hidden=true
+ }
+ const change=()=>{$('clearPhoto').checked=false;const p=people[$('who').selectedIndex];$('rating').value=p.elo;$('role').innerHTML=option(p.id===me().id?['Owner']:data.roles.slice(0,5),p.role);suspend.hidden=p.id===me().id;suspend.textContent=p.banned?'Restore access':'Ban player'}
  $('who').onchange=change;change()
 }
 document.addEventListener('keydown',e=>{if(e.ctrlKey&&(e.key==='Escape'||e.shiftKey&&e.code==='KeyA')&&admin()){e.preventDefault();adminPage()}})
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return
  if(b.dataset.sq)return square(b.dataset.sq)
+ if(b.dataset.swatch){$('theme').value=b.dataset.swatch;return}
  const a=b.dataset.a;if(!a)return
  if(a.startsWith('time')){mins=+a.slice(4);render();return}
  if(a.startsWith('prom'))return move(a.slice(5),a[4])
@@ -257,15 +278,15 @@ document.addEventListener('click',e=>{
  case 'admin':return adminPage()
  case 'apply':return request('admin',{id:data.players.find(p=>p.name===$('who').value).id,role:$('role').value,elo:Number($('rating').value),clearPhoto:$('clearPhoto').checked})
  case 'claim':return request('claim',{secret:$('key').value})
- case 'leaders':return me()?show('Leaderboard',data.players.map((p,i)=>'<div class="row"><div>'+(i+1)+'. '+p.name+'<br><small>'+rank(p.elo)+' · '+p.wins+' wins</small></div><strong>'+p.elo+'</strong></div>').join('')):login()
+ case 'leaders':return show('School leaderboard',ranked().map((p,i)=>'<div class="row"><div>'+(i+1)+'. '+p.name+'<br><small>'+rank(p.elo)+' · '+p.wins+' wins</small></div><strong>'+p.elo+'</strong></div>').join('')||'<p>'+standingsNote+'</p>')
  case 'cpu':return show('Play computer',['Beginner','Casual','Challenger'].map((x,i)=>btn('level'+i,x)).join(''))
  case 'local':return start('local')
  case 'home':finished=game?.code||'';return start('idle')
  case 'undo':version++;chess.undo();if(mode==='cpu'&&chess.turn()==='b')chess.undo();selected='';render();return
  case 'flip':flip=!flip;return render()
  case 'style':
- show('Customize','<label>Board<select id="theme">'+option(Object.keys(themes),store.board)+'</select></label>'+[['ivory','White pieces','#fff8e4'],['ink','Black pieces','#202838'],['accent','Accent','#8ee8bc']].map(([k,n,v])=>'<label class="row">'+n+'<input type="color" style="width:64px;padding:2px;height:35px" id="'+k+'" value="'+(store[k]||v)+'"></label>').join('')+'<label>Move hints<select id="hints">'+option(['on','off'],store.hints)+'</select></label>'+btn('save','Apply','primary'));return
- case 'save':for(const k of ['ink','ivory','accent','hints'])store[k]=$(k).value;store.board=$('theme').value;theme();modal.close();board();return
+ show('Customize','<div class="palette">'+Object.entries(themes).map(([n,[d,l]])=>'<button data-swatch="'+n+'" style="background:linear-gradient(135deg,'+l+' 50%,'+d+' 50%)" aria-label="'+n+'" title="'+n+'"></button>').join('')+'</div>'+[['skin','Room',['Aurora','Sunset','Midnight','Forest']],['finish','Pieces',['Classic','Shadow','Glow']],['size','Piece size',['Standard','Compact','Large']],['coords','Coordinates',['on','off']]].map(([k,n,values])=>'<label>'+n+'<select id="'+k+'">'+option(values,store[k])+'</select></label>').join('')+'<label>Board<select id="theme">'+option(Object.keys(themes),store.board)+'</select></label>'+[['ivory','White pieces','#fff8e4'],['ink','Black pieces','#202838'],['accent','Accent','#8ee8bc']].map(([k,n,v])=>'<label class="row">'+n+'<input type="color" style="width:64px;padding:2px;height:35px" id="'+k+'" value="'+(store[k]||v)+'"></label>').join('')+'<label>Move hints<select id="hints">'+option(['on','off'],store.hints)+'</select></label>'+btn('save','Apply','primary'));return
+ case 'save':for(const k of ['skin','finish','size','coords','ink','ivory','accent','hints'])store[k]=$(k).value;store.board=$('theme').value;theme();modal.close();board();return
  case 'friend':return me()?show('Play a friend',btn('host','Create '+mins+' min room','primary')+'<label>Have a code?<input id="code" maxlength="10"></label>'+btn('join','Join room')):login()
  case 'host':case 'quick':case 'join':return me()?request(a,{mins,code:$('code')?.value.trim().toUpperCase()}):login()
  case 'copy':navigator.clipboard.writeText(game.code).then(()=>message('Code copied')).catch(()=>message(game.code));return
@@ -275,7 +296,8 @@ document.addEventListener('click',e=>{
 })
 $('mark').innerHTML=piece('n','b');theme();render()
 initChat({show,message,admin,me,login})
-if(token)request('state')
+if(token)request('state');else standings()
+setInterval(()=>{if(!document.hidden&&!token)standings()},60000)
 function setup(){if(location.hash==='#setup')show('Owner setup','<p>Sign in first, then reopen #setup. Only the first owner can claim the club.</p><input type="password" id="key" placeholder="Private owner key">'+btn('claim','Claim club','primary'))}
 setInterval(tick,250);setInterval(()=>{if(token&&!pending&&(live()||!data))request('state')},1500)
 setup();window.addEventListener('hashchange',setup)
