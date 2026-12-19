@@ -1,0 +1,21 @@
+{
+  "name": "hopkins-chess",
+  "version": "1.0.0",
+  "description": "",
+  "main": "server.cjs",
+  "scripts": {
+    "test": "node test.cjs",
+    "start": "node server.cjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "stockfish": "19.0.2"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}
