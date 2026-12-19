@@ -3,7 +3,7 @@ const {spawn}=require('node:child_process')
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'hc-test-'))
 const secret=require('node:crypto').randomBytes(24).toString('hex')
 const port=18821,base='http://127.0.0.1:'+port
-const proc=spawn(process.execPath,['server.cjs'],{windowsHide:true,stdio:'inherit',env:{...process.env,PORT:port,HOST:'127.0.0.1',DATA_DIR:tmp,STAFF_PIN:'564783',OWNER_KEY:secret,INVITE:'test'}})
+const proc=spawn(process.execPath,['server.cjs'],{windowsHide:true,stdio:'inherit',env:{...process.env,DATABASE_URL:"",RENDER:"",PORT:port,HOST:'127.0.0.1',DATA_DIR:tmp,STAFF_PIN:'564783',OWNER_KEY:secret,INVITE:'test'}})
 async function api(op,t='',body={},ok=true){
  const res=await fetch(base+'/api/'+op,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:JSON.stringify(body)})
  const x=await res.json();assert.equal(res.ok,ok,op+': '+x.error);return x

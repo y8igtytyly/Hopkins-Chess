@@ -3,10 +3,30 @@ const http=require('node:http'), fs=require('node:fs'), path=require('node:path'
 const crypto=require('node:crypto'), {DatabaseSync}=require('node:sqlite'), {Chess}=require('chess.js')
 const dir=process.env.DATA_DIR||'data'
 fs.mkdirSync(dir,{recursive:true})
+async function start(){
+let state,save
+const empty={users:[],games:[],sessions:[],audit:[]}
+if(process.env.RENDER && (!process.env.DATABASE_URL||!process.env.INVITE||!process.env.STAFF_PIN))throw Error("Missing hosting configuration")
+if(process.env.DATABASE_URL){
+ const sql=require("@neondatabase/serverless").neon(process.env.DATABASE_URL)
+ await sql.query("CREATE TABLE IF NOT EXISTS hopkins_club (id integer primary key, revision integer not null, data text not null)")
+ await sql.query("INSERT INTO hopkins_club VALUES(1,0,$1) ON CONFLICT DO NOTHING",[JSON.stringify(empty)])
+ const [row]=await sql.query("SELECT revision,data FROM hopkins_club WHERE id=1")
+ state=JSON.parse(row.data)
+ let revision=row.revision
+ save={async run(data){
+  try{
+   const updated=await sql.query("UPDATE hopkins_club SET data=$1, revision=revision+1 WHERE id=1 AND revision=$2 RETURNING revision",[data,revision])
+   if(!updated.length)throw Error()
+   revision=updated[0].revision
+  }catch{console.error("Storage unavailable or stale revision. Restarting.");process.exit(1)}
+ }}
+}else{
 const db=new DatabaseSync(path.join(dir,'club.sqlite'))
 db.exec('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS club(id INTEGER PRIMARY KEY, data TEXT)')
-let state=JSON.parse(db.prepare('SELECT data FROM club WHERE id=1').get()?.data||'{"users":[],"games":[],"sessions":[],"audit":[]}')
-const save=db.prepare('INSERT OR REPLACE INTO club VALUES(1,?)')
+state=JSON.parse(db.prepare('SELECT data FROM club WHERE id=1').get()?.data||'{"users":[],"games":[],"sessions":[],"audit":[]}')
+save=db.prepare('INSERT OR REPLACE INTO club VALUES(1,?)')
+}
 const token=()=>crypto.randomBytes(24).toString('hex'),hash=x=>crypto.createHash('sha256').update(x).digest('hex')
 const {levels,choose}=require('./engine.cjs')
 const pinPath=path.join(dir,'staff-pin.hash')
@@ -139,10 +159,10 @@ async function handle(op,b,t,ip){
  game:g&&{...g,white:g.bot?{name:'Bot · '+g.bot.name,elo:g.bot.elo||'MAX',badge:'Unrated',avatar:''}:view(user(g.w)),black:g.b&&view(user(g.b))},players:state.users.map(v=>{const {avatar,...p}=view(v);return p}).sort((a,b)=>b.elo-a.elo),audit:unlocked()?state.audit.slice(0,15):[]}
 }
 // A clock read does not need to rewrite all the player photos on disk.
-function snapshot(){
+async function snapshot(){
  const expired=['messages','reviews'].some(k=>state[k]?.[0]?.at<Date.now()-30*86400000)
  prune(state)
- if(expired)save.run(JSON.stringify(state))
+ if(expired)await save.run(JSON.stringify(state))
  const now=Date.now()
  state.sessions=state.sessions.filter(s=>s.until>now)
  state.games=state.games.filter(g=>g.b||now-g.at<1800000)
@@ -156,7 +176,7 @@ function schedule(g){
  pendingBots.add(code)
  const c=new Chess()
  Promise.resolve().then(()=>{for(const san of g.moves)c.move(san);return choose(c,g.bot.i)}).catch(()=>null).then(move=>{
- queue=queue.then(()=>{
+ queue=queue.then(async()=>{
  const now=state.games.find(v=>v.code===code)
  if(!now?.bot||now.result||now.moves.length!==ply)return
  tick(now)
@@ -168,7 +188,7 @@ function schedule(g){
  else if(c.isDraw())finish(now,null,'Draw')
  }catch{finish(now,null,'Engine unavailable')}
  }
- save.run(JSON.stringify(state))
+ await save.run(JSON.stringify(state))
  }).catch(console.error).finally(()=>pendingBots.delete(code))
  })
 }
@@ -193,11 +213,11 @@ const server=http.createServer(async(req,res)=>{
  let body='';for await(const buf of req){body+=buf;check(body.length<60000)}
  const op=url.slice(5),token=(req.headers.authorization||'').slice(7)
  const run=queue.then(async()=>{
- const before=snapshot()
+ const before=await snapshot()
  try{
  const result=await handle(op,JSON.parse(body),token,req.socket.remoteAddress)
  const after=JSON.stringify(state)
- if(after!==before&&(op!=='state'||result.game?.result))save.run(after)
+ if(after!==before&&(op!=='state'||result.game?.result))await save.run(after)
  schedule(result.game)
  return result
  }catch(e){state=JSON.parse(before);throw e}
@@ -207,3 +227,6 @@ const server=http.createServer(async(req,res)=>{
  }catch(e){res.statusCode=400;res.end(JSON.stringify({error:e.message}))}
 })
 server.listen(process.env.PORT||8080,process.env.HOST||'127.0.0.1')
+
+}
+start().catch(()=>{console.error("Startup failed. Check database and hosting variables.");process.exit(1)})
